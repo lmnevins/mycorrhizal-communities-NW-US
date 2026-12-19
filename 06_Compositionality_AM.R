@@ -463,8 +463,8 @@ betadisper.site
 permutest(betadisper.site)
 
 # Response: Distances
-# Df Sum Sq Mean Sq      F N.Perm Pr(>F)   
-# Groups      3  12673  4224.3 6.0071    999  0.002 **
+#             Df    Sum Sq Mean Sq      F   N.Perm Pr(>F)   
+# Groups      3    12673  4224.3    6.0071    999  0.002 **
 #   Residuals 126  88606   703.2       
 
 #groups dispersions are different (not homogenous) p = 0.002
