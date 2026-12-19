@@ -165,7 +165,7 @@ step_result$anova
 
 
 # Save model if needed again 
-saveRDS(step_result, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_tax_step_model.csv")
+save(step_result, file = "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_tax_step_model.Rdata")
 
 
 # take env_scaled and merge host_ID to be able to model both 
@@ -196,6 +196,17 @@ adjusted_p <- p.adjust(raw_p, method = "bonferroni")
 # Add to the results table
 anova_results$Adjusted_P <- adjusted_p
 print(anova_results)
+
+
+# Model: capscale(formula = aitchison_AM ~ Host_ID + ph + elev + apr1_SWE + Sand, data = mod_data, distance = "euclidean", sqrt.dist = FALSE, comm = NULL, add = FALSE, metaMDSdist = FALSE)
+#           Df Variance      F Pr(>F) Adjusted_P
+# Host_ID    2    195.7 2.8488  0.001      0.005
+# ph         1     78.7 2.2898  0.003      0.015
+# elev       1     66.3 1.9300  0.009      0.045
+# apr1_SWE   1     83.2 2.4226  0.002      0.010
+# Sand       1     79.6 2.3157  0.003      0.015
+# Residual 123   4225.6     
+
 
 # Host (0.005), pH (0.015), elev (0.045), apr1_SWE (0.015), and Sand (0.02) significant 
 

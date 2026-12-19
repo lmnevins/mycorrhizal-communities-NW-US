@@ -152,7 +152,7 @@ step_result$anova
 
 
 # Save model if needed again 
-saveRDS(step_result, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/EM_tax_step_model.csv")
+save(step_result, file = "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/EM_tax_step_model.Rdata")
 
 
 # take env_scaled and merge host_ID to be able to model both 
