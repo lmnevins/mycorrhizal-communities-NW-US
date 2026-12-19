@@ -180,14 +180,10 @@ all(colnames(site_matrix_EM) == rownames(traits_matrix_EM_ET)) #TRUE
 trait_abund_per_site_ET <- site_matrix_EM %*% traits_matrix_EM_ET
 # Output is a matrix of totals of how much each trait is represented in a site, using raw abundance 
 
-# convert the abundance of each trait for each site into a proportion, which makes it 
-# compatible with aitchison distance that uses compositions 
-trait_prop_per_site_ET <- trait_abund_per_site_ET / rowSums(trait_abund_per_site_ET)
-
 
 # clr transform this dataset to get the CLR transformed abundance for each trait and site 
 # Using the same clr and the same pseudocount as the taxonomic analyses 
-trait_clr_per_site_ET <- decostand(trait_prop_per_site_ET, method = "clr", pseudocount = 1e-06)
+trait_clr_per_site_ET <- decostand(trait_abund_per_site_ET, method = "clr", pseudocount = 1e-06)
 
 
 ## Save file of CLR abundance for each trait per site 
@@ -277,8 +273,6 @@ ET_sites
 
 ## Want to use the raw ASV abundances first, then do clr transformation of the traits after they have been 
 # aggregated across the ASVs
-
-# This is an edited version of what is down below 
 
 ### Need to do ET and hydro traits separately, they cannot be considered proportions
 # of the same whole 
@@ -373,14 +367,9 @@ trait_abund_per_tree_ET <- tree_matrix_EM %*% traits_matrix_EM_ET
 # Output is a matrix of totals of how much each trait is represented in a particular
 # tree’s fungal community, using raw abundance 
 
-# convert the abundance of each trait for each tree into a proportion, which makes it 
-# compatible with aitchison distance that uses compositions 
-trait_prop_per_tree_ET <- trait_abund_per_tree_ET / rowSums(trait_abund_per_tree_ET)
-
-
 # clr transform this dataset to get the CLR transformed abundance for each trait and tree 
 # Using the same clr and the same pseudocount as the taxonomic analyses 
-trait_clr_per_tree_ET <- decostand(trait_prop_per_tree_ET, method = "clr", pseudocount = 1e-06)
+trait_clr_per_tree_ET <- decostand(trait_abund_per_tree_ET, method = "clr", pseudocount = 1e-06)
 
 
 ## Save file of CLR abundance for each trait 
@@ -390,13 +379,13 @@ write.csv(trait_clr_per_tree_ET, "~/Dropbox/WSU/Mycorrhizae_Project/Community_An
 
 ## After this point the variable names are the same as the other option down below 
 # Get dataframe for plotting 
-trait_sums_df_ET <- as.data.frame(trait_clr_per_tree_ET)
-trait_sums_df_ET$Sample_code <- rownames(trait_sums_df_ET)
+trait_vals_df_ET <- as.data.frame(trait_clr_per_tree_ET)
+trait_vals_df_ET$Sample_code <- rownames(trait_vals_df_ET)
 
 
 # Reshape to long format
-trait_sums_long_ET <- trait_sums_df_ET %>%
-  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Sum")
+trait_vals_long_ET <- trait_vals_df_ET %>%
+  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Value")
 
 
 # Join table of tree environmental data 
@@ -404,7 +393,7 @@ sample_data <- sample_data(ps_EM_raw) %>% as("matrix") %>% as.data.frame()
 
 sample_data <- sample_data %>% rownames_to_column(var = "Sample_code")
 
-trait_sums_long_ET <- trait_sums_long_ET %>%
+trait_vals_long_ET <- trait_vals_long_ET %>%
   left_join(sample_data, by = "Sample_code")
 
 
@@ -414,28 +403,23 @@ trait_abund_per_tree_hydro <- tree_matrix_EM %*% traits_matrix_EM_hydro
 # Output is a matrix of totals of how much each trait is represented in a particular
 # tree’s fungal community, using raw abundance 
 
-# convert the abundance of each trait for each tree into a proportion, which makes it 
-# compatible with aitchison distance that uses compositions 
-trait_prop_per_tree_hydro <- trait_abund_per_tree_hydro / rowSums(trait_abund_per_tree_hydro)
-
-
 # clr transform this dataset to get the CLR transformed abundance for each trait and tree 
-trait_clr_per_tree_hydro <- decostand(trait_prop_per_tree_hydro, method = "clr", pseudocount = 1e-06)
+trait_clr_per_tree_hydro <- decostand(trait_abund_per_tree_hydro, method = "clr", pseudocount = 1e-06)
 
 
 ## After this point the variable names are the same as the other option down below 
 # Get dataframe for plotting 
-trait_sums_df_hydro <- as.data.frame(trait_clr_per_tree_hydro)
-trait_sums_df_hydro$Sample_code <- rownames(trait_sums_df_hydro)
+trait_vals_df_hydro <- as.data.frame(trait_clr_per_tree_hydro)
+trait_vals_df_hydro$Sample_code <- rownames(trait_vals_df_hydro)
 
 
 # Reshape to long format
-trait_sums_long_hydro <- trait_sums_df_hydro %>%
-  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Sum")
+trait_vals_long_hydro <- trait_vals_df_hydro %>%
+  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Value")
 
 
 # Join table of tree environmental data 
-trait_sums_long_hydro <- trait_sums_long_hydro %>%
+trait_vals_long_hydro <- trait_vals_long_hydro %>%
   left_join(sample_data, by = "Sample_code")
 
 
@@ -448,7 +432,7 @@ trait_sums_long_hydro <- trait_sums_long_hydro %>%
 # Reformat names in the exploration type and hydrophobicity datasets to make them a bit nicer 
 
 # Clean up the trait names 
-trait_sums_long_ET <- trait_sums_long_ET %>%
+trait_vals_long_ET <- trait_vals_long_ET %>%
   mutate(Trait_clean = Trait %>%
            str_remove("^ET_") %>%                # remove prefix
            str_replace_all("_", "-") %>%         # underscores → dashes
@@ -457,7 +441,7 @@ trait_sums_long_ET <- trait_sums_long_ET %>%
 
 
 # Hyphal hydrophobicity
-trait_sums_long_hydro <- trait_sums_long_hydro %>%
+trait_vals_long_hydro <- trait_vals_long_hydro %>%
   mutate(Trait_clean = Trait %>%
            str_to_title())
 
@@ -470,7 +454,7 @@ exploration_order <- c("Contact", "Contact-Short", "Short", "Contact-Medium", "C
 
 
 # apply order to the trait column 
-trait_sums_long_ET <- trait_sums_long_ET %>%
+trait_vals_long_ET <- trait_vals_long_ET %>%
   mutate(Trait_clean = factor(Trait_clean, levels = exploration_order))
 
 # get viridis colors for the traits 
@@ -480,8 +464,19 @@ viridis_colors <- viridis(14, option = "D", direction = -1)
 print(viridis_colors)
 
 
+# Create dataframe of species scientific names for plotting 
+
+names <- data.frame(
+  sci_name = c("A. amabilis", "A. grandis", "A. procera", "A. rubra", "P. menziesii", "T. brevifolia", "T. heterophylal"),
+  Host_ID = c("ABAM", "ABGR", "ABPR", "ALRU", "PSME", "TABR", "TSHE"))
+
+
+# Merge to dataset by Host_ID
+trait_vals_long_ET <- merge(trait_vals_long_ET, names, by = "Host_ID")
+
+
 # plot per tree 
-ET_tree_plot <- ggplot(trait_sums_long_ET, aes(x = Sample_ID, y = CLR_Sum, fill = Trait_clean)) +
+ET_tree_plot <- ggplot(trait_vals_long_ET, aes(x = Sample_ID, y = CLR_Value, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
   theme_minimal() +
   labs(x = "",
@@ -503,34 +498,34 @@ ET_tree_plot
 
 ## Fill in some trees that have no bars 
 # Get list of all trees and traits
-all_trees <- unique(trait_sums_long_ET$Sample_ID)
-all_traits <- unique(trait_sums_long_ET$Trait_clean)
+all_trees <- unique(trait_vals_long_ET$Sample_ID)
+all_traits <- unique(trait_vals_long_ET$Trait_clean)
 
 # Expand to all Tree × Trait combinations and fill missing with 0
 # For positive trait abundance 
-trait_sums_long_ET_full <- trait_sums_long_ET %>%
-  dplyr::select(Sample_ID, Trait_clean, CLR_Sum) %>%
-  complete(Sample_ID = all_trees, Trait_clean = all_traits, fill = list(CLR_Sum = 0))
+trait_vals_long_ET_full <- trait_vals_long_ET %>%
+  dplyr::select(Sample_ID, Trait_clean, CLR_Value) %>%
+  complete(Sample_ID = all_trees, Trait_clean = all_traits, fill = list(CLR_Value = 0))
 
 # Add a couple other data columns for plotting later 
 # Grab site from sample_data
 site <- dplyr::select(sample_data, Sample_ID, Site) 
 
-trait_sums_long_ET_full <- merge(trait_sums_long_ET_full, site, by  = "Sample_ID")
+trait_vals_long_ET_full <- merge(trait_vals_long_ET_full, site, by  = "Sample_ID")
 
 site_order <- c("Northern", "WFDP", "Andrews", "Southern")
 
-trait_sums_long_ET_full$Site <- factor(trait_sums_long_ET_full$Site, levels = site_order)
+trait_vals_long_ET_full$Site <- factor(trait_vals_long_ET_full$Site, levels = site_order)
 
 # and hosts
 hosts <- dplyr::select(sample_data, Sample_ID, Host_ID)
 
 # merge hosts to data 
-trait_sums_long_ET_full <- merge(trait_sums_long_ET_full, hosts, by = "Sample_ID")
+trait_vals_long_ET_full <- merge(trait_vals_long_ET_full, hosts, by = "Sample_ID")
 
 
 # Clean sample_ID for less visual clutter 
-trait_sums_long_ET_full <- trait_sums_long_ET_full %>%
+trait_vals_long_ET_full <- trait_vals_long_ET_full %>%
   mutate(Tree_ID = Sample_ID %>%
            str_remove("^A-") %>%
            str_remove("^N-") %>%
@@ -541,16 +536,16 @@ trait_sums_long_ET_full <- trait_sums_long_ET_full %>%
 # communities separately 
 
 # Split positive and negative and scale separately 
-traits_pos <- trait_sums_long_ET_full %>%
-  filter(CLR_Sum > 0) %>%
+traits_pos <- trait_vals_long_ET_full %>%
+  filter(CLR_Value > 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(abs(CLR_Sum))) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(abs(CLR_Value))) %>%
   ungroup()
 
-traits_neg <- trait_sums_long_ET_full %>%
-  filter(CLR_Sum < 0) %>%
+traits_neg <- trait_vals_long_ET_full %>%
+  filter(CLR_Value < 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(abs(CLR_Sum))) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(abs(CLR_Value))) %>%
   ungroup()
 
 # Merge for plotting 
@@ -564,10 +559,13 @@ traits_diverging$Host_ID <- as.factor(traits_diverging$Host_ID)
 traits_diverging$Tree_ID <- as.factor(traits_diverging$Tree_ID)
 
 
+# merge in sci names 
+
+traits_diverging <- merge(traits_diverging, names, by = "Host_ID")
 
 # Diverging bar plot for trait representation in individual trees 
 
-ET_diverging <- ggplot(traits_diverging, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+ET_diverging <- ggplot(traits_diverging, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
   facet_wrap(~ Site, scales = "free_x", nrow = 4) +
   scale_fill_manual(
@@ -592,19 +590,25 @@ ET_diverging
 
 # Subset to one location and facet by host species 
 
+
+# Remove y axis labels for arranging final plots, y-axis label should be 
+# "Relative Over- or Under-Representation of Guilds" 
+
+
+
 ET_north <- dplyr::filter(traits_diverging, Site == "Northern")
 
 
-ET_north_plot <- ggplot(ET_north, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+ET_north_plot <- ggplot(ET_north, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(
     values = setNames(viridis(14, option = "D", direction = -1), exploration_order)) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Exploration Types",
+    y = "",
     fill = "Exploration Type") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -612,7 +616,7 @@ ET_north_plot <- ggplot(ET_north, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Tr
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -622,16 +626,16 @@ ET_north_plot
 ET_wfdp <- dplyr::filter(traits_diverging, Site == "WFDP")
 
 
-ET_wfdp_plot <- ggplot(ET_wfdp, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+ET_wfdp_plot <- ggplot(ET_wfdp, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(
     values = setNames(viridis(14, option = "D", direction = -1), exploration_order)) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Exploration Types",
+    y = "",
     fill = "Exploration Type") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -639,7 +643,7 @@ ET_wfdp_plot <- ggplot(ET_wfdp, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trai
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -649,16 +653,16 @@ ET_wfdp_plot
 ET_andrews <- dplyr::filter(traits_diverging, Site == "Andrews")
 
 
-ET_andrews_plot <- ggplot(ET_andrews, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+ET_andrews_plot <- ggplot(ET_andrews, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(
     values = setNames(viridis(14, option = "D", direction = -1), exploration_order)) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Exploration Types",
+    y = "",
     fill = "Exploration Type") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -666,7 +670,7 @@ ET_andrews_plot <- ggplot(ET_andrews, aes(x = Tree_ID, y = CLR_Sum_scaled, fill 
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -676,16 +680,16 @@ ET_andrews_plot
 ET_south <- dplyr::filter(traits_diverging, Site == "Southern")
 
 
-ET_south_plot <- ggplot(ET_south, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+ET_south_plot <- ggplot(ET_south, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(
     values = setNames(viridis(14, option = "D", direction = -1), exploration_order)) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Exploration Types",
+    y = "",
     fill = "Exploration Type") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -693,7 +697,7 @@ ET_south_plot <- ggplot(ET_south, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Tr
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 10, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=11, face="bold"), 
         legend.position = "none")
 
@@ -723,7 +727,7 @@ hydro_colors <- c("#4682B4", "tan")
 
 
 # plot per tree 
-hydro_tree_plot <- ggplot(trait_sums_long_hydro, aes(x = Sample_ID, y = CLR_Sum, fill = Trait_clean)) +
+hydro_tree_plot <- ggplot(trait_vals_long_hydro, aes(x = Sample_ID, y = CLR_Value, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
   theme_minimal() +
   labs(
@@ -745,34 +749,34 @@ hydro_tree_plot
 
 ## Fill in some trees that have no bars 
 # Get list of all trees and traits
-all_trees <- unique(trait_sums_long_hydro$Sample_ID)
-all_traits <- unique(trait_sums_long_hydro$Trait_clean)
+all_trees <- unique(trait_vals_long_hydro$Sample_ID)
+all_traits <- unique(trait_vals_long_hydro$Trait_clean)
 
 # Expand to all Tree × Trait combinations and fill missing with 0
 # For positive trait abundance 
-trait_sums_long_hydro_full <- trait_sums_long_hydro %>%
-  select(Sample_ID, Trait_clean, CLR_Sum) %>%
-  complete(Sample_ID = all_trees, Trait_clean = all_traits, fill = list(CLR_Sum = 0))
+trait_vals_long_hydro_full <- trait_vals_long_hydro %>%
+  select(Sample_ID, Trait_clean, CLR_Value) %>%
+  complete(Sample_ID = all_trees, Trait_clean = all_traits, fill = list(CLR_Value = 0))
 
 # Add a couple other data columns for plotting later 
 # Grab site from sample_data
 site <- select(sample_data, Sample_ID, Site) 
 
-trait_sums_long_hydro_full <- merge(trait_sums_long_hydro_full, site, by  = "Sample_ID")
+trait_vals_long_hydro_full <- merge(trait_vals_long_hydro_full, site, by  = "Sample_ID")
 
 site_order <- c("Northern", "WFDP", "Andrews", "Southern")
 
-trait_sums_long_hydro_full$Site <- factor(trait_sums_long_hydro_full$Site, levels = site_order)
+trait_vals_long_hydro_full$Site <- factor(trait_vals_long_hydro_full$Site, levels = site_order)
 
 # and hosts
 hosts <- select(sample_data, Sample_ID, Host_ID)
 
 # merge hosts to data 
-trait_sums_long_hydro_full <- merge(trait_sums_long_hydro_full, hosts, by = "Sample_ID")
+trait_vals_long_hydro_full <- merge(trait_vals_long_hydro_full, hosts, by = "Sample_ID")
 
 
 # Clean sample_ID for less visual clutter 
-trait_sums_long_hydro_full <- trait_sums_long_hydro_full %>%
+trait_vals_long_hydro_full <- trait_vals_long_hydro_full %>%
   mutate(Tree_ID = Sample_ID %>%
            str_remove("^A-") %>%
            str_remove("^N-") %>%
@@ -783,16 +787,16 @@ trait_sums_long_hydro_full <- trait_sums_long_hydro_full %>%
 # communities separately 
 
 # Split positive and negative and scale separately 
-hydro_traits_pos <- trait_sums_long_hydro_full %>%
-  filter(CLR_Sum > 0) %>%
+hydro_traits_pos <- trait_vals_long_hydro_full %>%
+  filter(CLR_Value > 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(CLR_Sum)) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(CLR_Value)) %>%
   ungroup()
 
-hydro_traits_neg <- trait_sums_long_hydro_full %>%
-  filter(CLR_Sum < 0) %>%
+hydro_traits_neg <- trait_vals_long_hydro_full %>%
+  filter(CLR_Value < 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(abs(CLR_Sum))) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(abs(CLR_Value))) %>%
   ungroup()
 
 # Merge for plotting 
@@ -801,9 +805,15 @@ hydro_traits_neg <- trait_sums_long_hydro_full %>%
 hydro_traits_diverging <- bind_rows(hydro_traits_pos, hydro_traits_neg)
 
 
+# merge in sci names 
+
+hydro_traits_diverging <- merge(hydro_traits_diverging, names, by = "Host_ID")
+
+
+
 # Diverging bar plot for trait representation in individual trees 
 
-hydro_diverging <- ggplot(hydro_traits_diverging, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+hydro_diverging <- ggplot(hydro_traits_diverging, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
   facet_wrap(~ Site, scales = "free_x") +
   scale_fill_manual(values=hydro_colors, 
@@ -825,6 +835,8 @@ hydro_diverging <- ggplot(hydro_traits_diverging, aes(x = Sample_ID, y = CLR_Sum
 hydro_diverging
 
 
+# Hiding y-axis label "Relative Over- and Under-Representation of Hydrophobic Traits" 
+# Hiding legend 
 
 
 # Subset to one location and facet by host species 
@@ -832,9 +844,9 @@ hydro_diverging
 hydro_north <- dplyr::filter(hydro_traits_diverging, Site == "Northern")
 
 
-hydro_north_plot <- ggplot(hydro_north, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+hydro_north_plot <- ggplot(hydro_north, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(values=hydro_colors, 
                     name="Hyphal Hydrophobicity",
                     breaks=c("Hydrophilic", "Hydrophobic"),
@@ -843,7 +855,7 @@ hydro_north_plot <- ggplot(hydro_north, aes(x = Tree_ID, y = CLR_Sum_scaled, fil
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Hydrophobic Traits",
+    y = "",
     fill = "Trait_clean") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -851,7 +863,7 @@ hydro_north_plot <- ggplot(hydro_north, aes(x = Tree_ID, y = CLR_Sum_scaled, fil
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -861,9 +873,9 @@ hydro_north_plot
 hydro_wfdp <- dplyr::filter(hydro_traits_diverging, Site == "WFDP")
 
 
-hydro_wfdp_plot <- ggplot(hydro_wfdp, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+hydro_wfdp_plot <- ggplot(hydro_wfdp, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(values=hydro_colors, 
                     name="Hyphal Hydrophobicity",
                     breaks=c("Hydrophilic", "Hydrophobic"),
@@ -872,7 +884,7 @@ hydro_wfdp_plot <- ggplot(hydro_wfdp, aes(x = Tree_ID, y = CLR_Sum_scaled, fill 
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Hydrophobic Traits",
+    y = "",
     fill = "Trait_clean") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -880,7 +892,7 @@ hydro_wfdp_plot <- ggplot(hydro_wfdp, aes(x = Tree_ID, y = CLR_Sum_scaled, fill 
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -890,9 +902,9 @@ hydro_wfdp_plot
 hydro_andrews <- dplyr::filter(hydro_traits_diverging, Site == "Andrews")
 
 
-hydro_andrews_plot <- ggplot(hydro_andrews, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+hydro_andrews_plot <- ggplot(hydro_andrews, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(values=hydro_colors, 
                     name="Hyphal Hydrophobicity",
                     breaks=c("Hydrophilic", "Hydrophobic"),
@@ -901,7 +913,7 @@ hydro_andrews_plot <- ggplot(hydro_andrews, aes(x = Tree_ID, y = CLR_Sum_scaled,
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Hydrophobic Traits",
+    y = "",
     fill = "Trait_clean") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -909,7 +921,7 @@ hydro_andrews_plot <- ggplot(hydro_andrews, aes(x = Tree_ID, y = CLR_Sum_scaled,
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -919,9 +931,9 @@ hydro_andrews_plot
 hydro_south <- dplyr::filter(hydro_traits_diverging, Site == "Southern")
 
 
-hydro_south_plot <- ggplot(hydro_south, aes(x = Tree_ID, y = CLR_Sum_scaled, fill = Trait_clean)) +
+hydro_south_plot <- ggplot(hydro_south, aes(x = Tree_ID, y = CLR_Value_scaled, fill = Trait_clean)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   scale_fill_manual(values=hydro_colors, 
                     name="Hyphal Hydrophobicity",
                     breaks=c("Hydrophilic", "Hydrophobic"),
@@ -930,7 +942,7 @@ hydro_south_plot <- ggplot(hydro_south, aes(x = Tree_ID, y = CLR_Sum_scaled, fil
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
     x = "",
-    y = "Relative Over- and Under-Representation of Hydrophobic Traits",
+    y = "",
     fill = "Trait_clean") +
   geom_hline(yintercept = 0, color = "red", linewidth = 1) +
   theme(
@@ -938,7 +950,7 @@ hydro_south_plot <- ggplot(hydro_south, aes(x = Tree_ID, y = CLR_Sum_scaled, fil
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 11, colour="black"),
     legend.text = element_text(size = 10, colour="black"),
-    strip.text = element_text(size = 11, colour="black")) +
+    strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=11, face="bold"), 
         legend.position = "none")
 
@@ -1108,6 +1120,10 @@ tree_fam_plot <- ggplot(tree_taxa_diverging, aes(x = Sample_code, y = CLR_Abund_
 tree_fam_plot
 
 
+# merge in sci names 
+
+tree_taxa_diverging <- merge(tree_taxa_diverging, names, by = "Host_ID")
+
 
 # Subset to one location and facet by host species 
 
@@ -1115,7 +1131,7 @@ fam_north <- dplyr::filter(tree_taxa_diverging, Site == "Northern")
 
 tree_fam_north_plot <- ggplot(fam_north, aes(x = Sample_code, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -1127,7 +1143,7 @@ tree_fam_north_plot <- ggplot(fam_north, aes(x = Sample_code, y = CLR_Abund_scal
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -1139,7 +1155,7 @@ fam_wfdp <- dplyr::filter(tree_taxa_diverging, Site == "WFDP")
 
 tree_fam_wfdp_plot <- ggplot(fam_wfdp, aes(x = Sample_code, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -1151,7 +1167,7 @@ tree_fam_wfdp_plot <- ggplot(fam_wfdp, aes(x = Sample_code, y = CLR_Abund_scaled
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -1163,7 +1179,7 @@ fam_andrews <- dplyr::filter(tree_taxa_diverging, Site == "Andrews")
 
 tree_fam_andrews_plot <- ggplot(fam_andrews, aes(x = Sample_code, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -1175,7 +1191,7 @@ tree_fam_andrews_plot <- ggplot(fam_andrews, aes(x = Sample_code, y = CLR_Abund_
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -1188,7 +1204,7 @@ fam_south <- dplyr::filter(tree_taxa_diverging, Site == "Southern")
 
 tree_fam_south_plot <- ggplot(fam_south, aes(x = Sample_code, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -1200,7 +1216,7 @@ tree_fam_south_plot <- ggplot(fam_south, aes(x = Sample_code, y = CLR_Abund_scal
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -1210,6 +1226,33 @@ tree_fam_south_plot
 
 ## Can return to do genus-level plot if desired 
 
+
+
+#################################################################################
+
+############################################## -- 
+# (4) GATHER SIGNIFICANT RESULTS OF INTEREST  
+############################################## -- 
+
+# Code to save the plots in panels if desired 
+
+# Organize the results for guilds across host species and sites 
+
+AM_guild_site_plots <- plot_grid(guild_north_plot, guild_wfdp_plot, guild_andrews_plot, guild_south_plot, 
+                                 ncol = 1, nrow = 4, label_y = 0.92,  
+                                 align = "hv", axis = "lr")
+
+# labels = c('A', 'B', 'C', 'D')
+
+AM_guild_site_plots
+
+
+# Save figure 
+ggsave("~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_guild_site_plot.png", 
+       plot = AM_guild_site_plots, width = 6, height = 7, units = "in", dpi = 300)
+
+
+# Note this doesn't have the y-axis label, the legend, or labels for the sites that need to be added in. 
 
 
 ## Done visualizing the functional and taxonomic variation across the sites and hosts 

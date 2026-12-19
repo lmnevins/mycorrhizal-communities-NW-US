@@ -17,6 +17,7 @@
 #                     cluster v 2.1.8
 #                     FD v 1.0.12.3
 #                     phyloseq v 1.48.0
+#                     cowplot v 1.2.0
 #                     
 # -----------------------------------------------------------------------------#
 
@@ -29,6 +30,8 @@ library(vegan); packageVersion("vegan")
 library(cluster); packageVersion("cluster")
 library(FD); packageVersion("FD")
 library(phyloseq); packageVersion("phyloseq")
+library(cowplot); packageVersion("cowplot")
+
 #################################################################################
 #                               Main workflow                                   #
 #  Load in AM fungal taxa table, and the table of functions for genera that     #
@@ -163,28 +166,22 @@ trait_abund_per_tree <- tree_matrix_AM %*% traits_matrix_AM
 # Output is a matrix of totals of how much each trait is represented in a particular
 # tree’s fungal community, using raw abundance 
 
-# convert the abundance of each trait for each tree into a proportion, which makes it 
-# compatible with aitchison distance that uses compositions 
-trait_prop_per_tree <- trait_abund_per_tree / rowSums(trait_abund_per_tree)
-
-
 # clr transform this dataset to get the CLR transformed abundance for each trait and tree 
-trait_clr_per_tree <- decostand(trait_prop_per_tree, method = "clr", pseudocount = 1e-06)
+trait_clr_per_tree <- decostand(trait_abund_per_tree, method = "clr", pseudocount = 1e-06)
 
 ## Save file of CLR abundance for each trait 
 
 write.csv(trait_clr_per_tree, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_trait_clr_per_tree.csv")
 
 
-## After this point the variable names are the same as the other option down below 
 # Get dataframe for plotting 
-trait_sums_df_AM <- as.data.frame(trait_clr_per_tree)
-trait_sums_df_AM$Sample_code <- rownames(trait_sums_df_AM)
+trait_vals_df_AM <- as.data.frame(trait_clr_per_tree)
+trait_vals_df_AM$Sample_code <- rownames(trait_vals_df_AM)
 
 
 # Reshape to long format
-trait_sums_long_AM <- trait_sums_df_AM %>%
-  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Sum")
+trait_vals_long_AM <- trait_vals_df_AM %>%
+  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Value")
 
 
 # Join table of tree environmental data 
@@ -192,62 +189,15 @@ sample_data <- sample_data(ps_AM_raw) %>% as("matrix") %>% as.data.frame()
 
 sample_data <- sample_data %>% rownames_to_column(var = "Sample_code")
 
-trait_sums_long_AM <- trait_sums_long_AM %>%
+trait_vals_long_AM <- trait_vals_long_AM %>%
   left_join(sample_data, by = "Sample_code")
 
 
-### SKIP: ORIGINAL VERSION WITH CLR-WEIGHTED RELATIVE ABUNDANCE #### 
+#################################################################################
 
-# CLR-weighted trait composition: trees × traits
-trait_sums_per_tree_AM <- tree_matrix_AM %*% traits_matrix_AM
-# Output is a matrix of CLR-weighted totals of how much each trait is represented in a particular
-# tree’s fungal community.
-
-
-# More verbose way of doing this step that can be checked: 
-
-# Make sure OTUs are aligned
-tree_matrix_AM <- tree_matrix_AM[, rownames(traits_matrix_AM)]
-
-# Initialize an empty results matrix
-result <- matrix(0, nrow = nrow(tree_matrix_AM), ncol = ncol(traits_matrix_AM),
-                 dimnames = list(rownames(tree_matrix_AM), colnames(traits_matrix_AM)))
-
-# Loop over guilds
-for (g in colnames(traits_matrix_AM)) {
-  otus_in_g <- rownames(traits_matrix_AM)[traits_matrix_AM[, g] == 1]
-  if (length(otus_in_g) > 0) {
-    result[, g] <- rowSums(tree_matrix_AM[, otus_in_g, drop = FALSE])
-  }
-}
-
-
-# Check which trees are losing all functional signal 
-rowsums_per_tree <- rowSums(result) %>% as.matrix()
-problem_trees <- names(rowsums_per_tree[rowsums_per_tree == 0]) %>% as.data.frame()
-
-
-
-# Get dataframe for plotting 
-trait_sums_df_AM <- as.data.frame(trait_sums_per_tree_AM)
-trait_sums_df_AM$Sample_code <- rownames(trait_sums_df_AM)
-
-
-# Reshape to long format
-trait_sums_long_AM <- trait_sums_df_AM %>%
-  pivot_longer(-Sample_code, names_to = "Trait", values_to = "CLR_Sum")
-
-
-# Join table of tree environmental data 
-sample_data_AM <- read.csv("~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_subset_sample_data_2025.csv")
-
-sample_data_AM$Sample_code <- sample_data_AM$X
-
-trait_sums_long_AM <- trait_sums_long_AM %>%
-  left_join(sample_data_AM, by = "Sample_code")
-
-
-#################
+############################ -- 
+# (3) DATA VISUALIZATION 
+############################ -- 
 
 # Can now explore the clr-weighted trait profiles of each host tree! 
 
@@ -258,30 +208,30 @@ guild_colors <- c("darkgray", "brown4", "green4")
 
 ## Fill in some trees that have no bars 
 # Get list of all trees and traits
-all_trees <- unique(trait_sums_long_AM$Sample_ID)
-all_traits <- unique(trait_sums_long_AM$Trait)
+all_trees <- unique(trait_vals_long_AM$Sample_ID)
+all_traits <- unique(trait_vals_long_AM$Trait)
 
 # Expand to all Tree × Trait combinations and fill missing with 0
 # For positive trait abundance 
-trait_sums_long_AM_full <- trait_sums_long_AM %>%
-  dplyr::select(Sample_ID, Trait, CLR_Sum) %>%
-  complete(Sample_ID = all_trees, Trait = all_traits, fill = list(CLR_Sum = 0))
+trait_vals_long_AM_full <- trait_vals_long_AM %>%
+  dplyr::select(Sample_ID, Trait, CLR_Value) %>%
+  complete(Sample_ID = all_trees, Trait = all_traits, fill = list(CLR_Value = 0))
 
 # Add a couple other data columns for plotting later 
 # Grab site from sample_data
 site <- dplyr::select(sample_data, Sample_ID, Site) 
 
-trait_sums_long_AM_full <- merge(trait_sums_long_AM_full, site, by  = "Sample_ID")
+trait_vals_long_AM_full <- merge(trait_vals_long_AM_full, site, by  = "Sample_ID")
 
 site_order <- c("Northern", "WFDP", "Andrews", "Southern")
 
-trait_sums_long_AM_full$Site <- factor(trait_sums_long_AM_full$Site, levels = site_order)
+trait_vals_long_AM_full$Site <- factor(trait_vals_long_AM_full$Site, levels = site_order)
 
 # and hosts
 hosts <- dplyr::select(sample_data, Sample_ID, Host_ID)
 
 # merge hosts to data 
-trait_sums_long_AM_full <- merge(trait_sums_long_AM_full, hosts, by = "Sample_ID")
+trait_vals_long_AM_full <- merge(trait_vals_long_AM_full, hosts, by = "Sample_ID")
 
 
 
@@ -289,16 +239,16 @@ trait_sums_long_AM_full <- merge(trait_sums_long_AM_full, hosts, by = "Sample_ID
 # communities separately 
 
 # Split positive and negative and scale separately 
-traits_pos_AM <- trait_sums_long_AM_full %>%
-  filter(CLR_Sum > 0) %>%
+traits_pos_AM <- trait_vals_long_AM_full %>%
+  filter(CLR_Value > 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(CLR_Sum)) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(CLR_Value)) %>%
   ungroup()
 
-traits_neg_AM <- trait_sums_long_AM_full %>%
-  filter(CLR_Sum < 0) %>%
+traits_neg_AM <- trait_vals_long_AM_full %>%
+  filter(CLR_Value < 0) %>%
   group_by(Sample_ID) %>%
-  mutate(CLR_Sum_scaled = CLR_Sum / sum(abs(CLR_Sum))) %>%
+  mutate(CLR_Value_scaled = CLR_Value / sum(abs(CLR_Value))) %>%
   ungroup()
 
 # Merge for plotting 
@@ -309,7 +259,7 @@ traits_diverging_AM <- bind_rows(traits_pos_AM, traits_neg_AM)
 
 # Diverging bar plot for trait representation in individual trees 
 
-guild_diverging <- ggplot(traits_diverging_AM, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait)) +
+guild_diverging <- ggplot(traits_diverging_AM, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait)) +
   geom_bar(stat = "identity") +
   facet_wrap(~ Site, scales = "free_x",nrow = 4) +
   theme_minimal() +
@@ -336,18 +286,31 @@ guild_diverging
 write.csv(traits_diverging_AM, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_guild_clr_abund.csv")
 
 
+# Create dataframe of species scientific names for plotting 
+
+names <- data.frame(
+  sci_name = c("A. rubra", "T. brevifolia", "T. plicata"),
+  Host_ID = c("ALRU", "TABR", "THPL"))
+
+
+# Merge to dataset by Host_ID
+traits_diverging_AM <- merge(traits_diverging_AM, names, by = "Host_ID")
+
+# Remove y axis labels for arranging final plots, y-axis label should be 
+# "Relative Over- or Under-Representation of Guilds" 
+
+
 # Subset to one location and facet by host species 
 
 guild_north <- dplyr::filter(traits_diverging_AM, Site == "Northern")
 
-
-guild_north_plot <- ggplot(guild_north, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait)) +
+guild_north_plot <- ggplot(guild_north, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(x = "",
-       y = "Relative Over- or Under-Representation of Guilds",
+       y = "",
        fill = "Guild") +
   scale_fill_manual(values=guild_colors, 
                     name="Guild",
@@ -359,7 +322,7 @@ guild_north_plot <- ggplot(guild_north, aes(x = Sample_ID, y = CLR_Sum_scaled, f
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 12, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 12, colour="black")) +
+    strip.text = element_text(size = 12, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -369,13 +332,13 @@ guild_north_plot
 guild_wfdp <- dplyr::filter(traits_diverging_AM, Site == "WFDP")
 
 
-guild_wfdp_plot <- ggplot(guild_wfdp, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait)) +
+guild_wfdp_plot <- ggplot(guild_wfdp, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(x = "",
-       y = "Relative Over- or Under-Representation of Guilds",
+       y = "",
        fill = "Guild") +
   scale_fill_manual(values=guild_colors, 
                     name="Guild",
@@ -387,7 +350,7 @@ guild_wfdp_plot <- ggplot(guild_wfdp, aes(x = Sample_ID, y = CLR_Sum_scaled, fil
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 12, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 12, colour="black")) +
+    strip.text = element_text(size = 12, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -397,13 +360,13 @@ guild_wfdp_plot
 guild_andrews <- dplyr::filter(traits_diverging_AM, Site == "Andrews")
 
 
-guild_andrews_plot <- ggplot(guild_andrews, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait)) +
+guild_andrews_plot <- ggplot(guild_andrews, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(x = "",
-       y = "Relative Over- or Under-Representation of Guilds",
+       y = "",
        fill = "Guild") +
   scale_fill_manual(values=guild_colors, 
                     name="Guild",
@@ -415,7 +378,7 @@ guild_andrews_plot <- ggplot(guild_andrews, aes(x = Sample_ID, y = CLR_Sum_scale
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 12, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 12, colour="black")) +
+    strip.text = element_text(size = 12, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=12, face="bold"), 
         legend.position = "none")
 
@@ -425,13 +388,13 @@ guild_andrews_plot
 guild_south <- dplyr::filter(traits_diverging_AM, Site == "Southern")
 
 
-guild_south_plot <- ggplot(guild_south, aes(x = Sample_ID, y = CLR_Sum_scaled, fill = Trait)) +
+guild_south_plot <- ggplot(guild_south, aes(x = Sample_ID, y = CLR_Value_scaled, fill = Trait)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(x = "",
-       y = "Relative Over- or Under-Representation of Guilds",
+       y = "",
        fill = "Guild") +
   scale_fill_manual(values=guild_colors, 
                     name="Guild",
@@ -443,12 +406,11 @@ guild_south_plot <- ggplot(guild_south, aes(x = Sample_ID, y = CLR_Sum_scaled, f
     axis.text.y = element_text(size = 11, colour="black"),
     axis.title.y = element_text(size = 12, colour="black"),
     legend.text = element_text(size = 11, colour="black"),
-    strip.text = element_text(size = 12, colour="black")) +
+    strip.text = element_text(size = 12, colour="black", face = "italic")) +
   theme(legend.title = element_text(colour="black", size=11, face="bold"), 
-        legend.position = "bottom")
+        legend.position = "none")
 
 guild_south_plot
-
 
 
 ########################################################
@@ -501,6 +463,10 @@ tree_tax_full <- tree_tax_full %>%
            str_replace_all("_FWD_filt.fastq.gz", ""))
 
 
+# Merge in sci_names 
+tree_tax_full <- merge(tree_tax_full, names, by = "Host_ID")
+
+
 #### manipulations to plot 
 
 # plot per tree just to get a look at things - not scaled yet 
@@ -549,6 +515,9 @@ hosts <- dplyr::select(sample_data, Sample_code, Host_ID)
 
 # merge hosts to data 
 tree_tax_plotting <- merge(tree_tax_plotting, hosts, by = "Sample_code")
+
+# Merge in sci_names 
+tree_tax_plotting <- merge(tree_tax_plotting, names, by = "Host_ID")
 
 
 ## Here these can diverge to consider the taxa that are relatively more and less abundant in the tree 
@@ -605,7 +574,7 @@ fam_north <- dplyr::filter(tree_taxa_diverging, Site == "Northern")
 
 tree_fam_north_plot <- ggplot(fam_north, aes(x = Tree, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -617,7 +586,7 @@ tree_fam_north_plot <- ggplot(fam_north, aes(x = Tree, y = CLR_Abund_scaled, fil
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -629,7 +598,7 @@ fam_wfdp <- dplyr::filter(tree_taxa_diverging, Site == "WFDP")
 
 tree_fam_wfdp_plot <- ggplot(fam_wfdp, aes(x = Tree, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -641,7 +610,7 @@ tree_fam_wfdp_plot <- ggplot(fam_wfdp, aes(x = Tree, y = CLR_Abund_scaled, fill 
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -653,7 +622,7 @@ fam_andrews <- dplyr::filter(tree_taxa_diverging, Site == "Andrews")
 
 tree_fam_andrews_plot <- ggplot(fam_andrews, aes(x = Tree, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -665,7 +634,7 @@ tree_fam_andrews_plot <- ggplot(fam_andrews, aes(x = Tree, y = CLR_Abund_scaled,
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -678,7 +647,7 @@ fam_south <- dplyr::filter(tree_taxa_diverging, Site == "Southern")
 
 tree_fam_south_plot <- ggplot(fam_south, aes(x = Tree, y = CLR_Abund_scaled, fill = Family)) +
   geom_bar(stat = "identity") +
-  facet_wrap(~ Host_ID, scales = "free_x", nrow = 1) +
+  facet_wrap(~ sci_name, scales = "free_x", nrow = 1) +
   theme_minimal() +
   theme(panel.border = element_rect(color = "black", fill = NA, size = 1)) +
   labs(
@@ -690,7 +659,7 @@ tree_fam_south_plot <- ggplot(fam_south, aes(x = Tree, y = CLR_Abund_scaled, fil
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, size = 0, colour="black")) +
   theme(legend.text = element_text(colour="black", size = 10, face = "italic")) +
   theme(axis.text.y = element_text(colour="black", size = 11)) +
-  theme(strip.text = element_text(size = 11, colour="black")) +
+  theme(strip.text = element_text(size = 11, colour="black", face = "italic")) +
   theme(axis.title = element_text(colour="black", size = 11)) +
   theme(legend.title = element_text(colour="black", size=11, face = "bold"), 
         legend.position = "none")
@@ -700,6 +669,42 @@ tree_fam_south_plot
 
 
 ## Done visualizing the functional and taxonomic variation across the sites and hosts 
+
+
+#################################################################################
+
+############################################## -- 
+# (4) GATHER SIGNIFICANT RESULTS OF INTEREST  
+############################################## -- 
+
+
+# Organize the results for guilds across host species and sites 
+
+AM_guild_site_plots <- plot_grid(guild_north_plot, guild_wfdp_plot, guild_andrews_plot, guild_south_plot, 
+                                  ncol = 1, nrow = 4, label_y = 0.92,  
+                                 align = "hv", axis = "lr")
+
+# labels = c('A', 'B', 'C', 'D')
+
+AM_guild_site_plots
+
+
+# Save figure 
+ ggsave("~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_guild_site_plot.png", 
+       plot = AM_guild_site_plots, width = 6, height = 7, units = "in", dpi = 300)
+
+
+# Note this doesn't have the y-axis label, the legend, or labels for the sites that need to be added in. 
+
+
+
+# Could do the same for family level plots, just need to remove the y-axis labels 
+ # and the legend again and assemble 
+
+
+
+
+
 
 ## -- END -- ## 
 
