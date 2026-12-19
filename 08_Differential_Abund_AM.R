@@ -8,15 +8,15 @@
 #
 # July 14, 2025
 #
-# Software versions:  R v 4.4.1
+# Software versions:  R v 4.5.2
 #                     tidyverse v 2.0.0
-#                     phyloseq v 1.48.0
-#                     vegan v 2.6.10
-#                     dplyr v 1.1.4
-#                     purrr v 1.0.4
-#                     ALDEx2 v 1.36.0
-#                     ggplot2 v 3.5.1
-#                     broom v 1.0.11
+#                     phyloseq v 1.54.2
+#                     vegan v 2.7.3
+#                     dplyr v 1.2.1
+#                     purrr v 1.2.2
+#                     ALDEx2 v 1.42.0
+#                     ggplot2 v 4.0.3
+#                     broom v 1.0.13
 #                     
 # -----------------------------------------------------------------------------#
 
@@ -81,7 +81,9 @@ tax <- tax_table(ps_AM) %>% as.data.frame() %>% rownames_to_column(var = "ASV")
 
 
 # ALDEx2 only does comparisons between 2 categories, so to compare between my 4 sites I need 
-# to do pairwise comparisons for each pair of sites 
+# to do pairwise comparisons for each pair of sites
+
+# This lumps all tree species together so it isn't factoring in host identity to the comparisons 
 
 
 # STEP 1: Ensure ASV matrix is numeric and cleaned
@@ -307,6 +309,10 @@ sig_families2 <- all_results_host_site %>%
 
 # No significant taxa 
 
+
+# This is comparing host species pairs within sites, so it's looking at just the effect of host while keeping the 
+# site environmental conditions consistent 
+
 ######Compare across sites and hosts#######################
 
 ### 2. Comparing host species across each site -> will compare how the fungal community of each 
@@ -369,6 +375,13 @@ all_results_hosts_across <- all_results_hosts_across %>%
   mutate(Significant = ifelse(we.eBH < 0.05 & abs(effect) > 0.6, "Significant", "Not Significant"))
 
 
+
+# Save dataset to return to for easier plotting later 
+write.csv(all_results_hosts_across, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_diff_abund_site_host.csv")
+
+
+
+
 # Plot host species across the sites 
 hosts_across_plot <- ggplot(all_results_hosts_across, aes(x = effect, y = -log10(we.eBH), color = Significant)) +
   geom_point(alpha = 0.7, size = 1.5) +
@@ -394,6 +407,39 @@ hosts_across_plot
 ## Dotted lines added to show significance thresholds for both p-value and 
 # the effect size. Positive effect size means the taxon is more abundant in the first 
 # site, negative means it's more abundant in the second site. 
+
+
+# Filter to just comparisons that have a significant result 
+all_results_hosts_across$Significant <- as.factor(all_results_hosts_across$Significant)
+
+all_results_hosts_across_filtered <- all_results_hosts_across %>%
+  group_by(Host_ID, Site_Comparison) %>%
+  filter(any(Significant == "Significant")) %>%
+  ungroup()
+
+
+#Replot
+hosts_across_plot_sig <- ggplot(all_results_hosts_across_filtered, aes(x = effect, y = -log10(we.eBH), color = Significant)) +
+  geom_point(alpha = 0.7, size = 1.5) +
+  scale_color_manual(values = c("grey70", "#D7263D")) +
+  geom_vline(xintercept = c(-0.6, 0.6), linetype = "dashed", color = "black", linewidth = 0.4) +
+  geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "black", linewidth = 0.4) +
+  facet_grid(Host_ID ~ Site_Comparison, scales = "free_y", switch = "y") +
+  labs(
+    x = "Effect Size (Centered Log Ratio Difference)",
+    y = "-log10(p-value)",
+    color = "Significance"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position = "bottom",
+    strip.text = element_text(size = 11),
+    strip.placement = "outside",
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.5)) +
+  theme(legend.position = "bottom")
+
+hosts_across_plot_sig
+
 
 
 # Summarize number of significant ASVs per genus per comparison
@@ -843,6 +889,31 @@ bubble_AM_subset <- ggplot(extremes_sig_subset, aes(y = Environmental_Var,
 bubble_AM_subset
 
 # this doesn't feel valuable to do because it removes almost all of the results 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 ## -- END -- ## 

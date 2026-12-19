@@ -8,14 +8,15 @@
 #
 # July 15, 2025
 #
-# Software versions:  R v 4.4.1
+# Software versions:  R v 4.5.2
 #                     tidyverse v 2.0.0
-#                     phyloseq v 1.48.0
-#                     vegan v 2.6.10
-#                     dplyr v 1.1.4
-#                     purrr v 1.0.4
-#                     ALDEx2 v 1.36.0
-#                     ggplot2 v 3.5.1
+#                     phyloseq v 1.54.2
+#                     vegan v 2.7.3
+#                     dplyr v 1.2.1
+#                     purrr v 1.2.2
+#                     ALDEx2 v 1.42.0
+#                     ggplot2 v 4.0.3
+#                     broom v 1.0.13
 #                     
 # -----------------------------------------------------------------------------#
 
@@ -384,6 +385,10 @@ all_results_hosts_across <- all_results_hosts_across %>%
 
 all_results_hosts_across <- all_results_hosts_across %>%
   mutate(Significant = ifelse(we.eBH < 0.05 & abs(effect) > 0.6, "Significant", "Not Significant"))
+
+
+# Save dataset to return to for easier plotting later 
+write.csv(all_results_hosts_across, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/EM_diff_abund_site_host.csv")
 
 
 # Plot host species across the sites 
