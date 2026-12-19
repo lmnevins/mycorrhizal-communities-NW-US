@@ -939,6 +939,10 @@ all_enviro_PCs <- dplyr::select(scores.pca_all_enviro, PC1, PC2, PC3, Site, Fiel
 write.csv(all_enviro_PCs, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/PCA_Outputs/all_enviro_PCs.csv")
 
 
+# Save PC scores for each environmental variable 
+write.csv(loadings.pca_all_enviro, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/PCA_Outputs/all_enviro_loadings.csv")
+
+
 ###############################################################################################
 
 ################################ --
