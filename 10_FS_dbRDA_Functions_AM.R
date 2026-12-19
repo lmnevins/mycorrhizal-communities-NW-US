@@ -90,7 +90,7 @@ print(high_cor_df)
 
 env <- rownames_to_column(env, "Tree")
 
-env_sub <- dplyr::select(env, Tree, pct_N, ph, Sand, elev, EC, avg_July_SPEI, MAT, mean_summer_precip_mm, apr1_SWE)
+env_sub <- dplyr::select(env, Tree, pct_N, ph, Sand, elev, avg_July_SPEI, MAT, mean_summer_precip_mm, apr1_SWE)
 
 env_sub <- column_to_rownames(env_sub, "Tree")
 
@@ -145,7 +145,7 @@ step_result$anova
 
 
 # Save model if needed again 
-saveRDS(step_result, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_func_step_model.csv")
+save(step_result, file = "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/AM_func_step_model.Rdata")
 
 
 # take env_scaled and merge host_ID to be able to model both 

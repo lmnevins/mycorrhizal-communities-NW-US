@@ -102,7 +102,7 @@ print(high_cor_df)
 
 env <- rownames_to_column(env, "Tree")
 
-env_sub <- dplyr::select(env, Tree, lat, elev, mean_precip_mm, mean_summer_precip_mm, MAT, pct_N, 
+env_sub <- dplyr::select(env, Tree, elev, mean_precip_mm, mean_summer_precip_mm, MAT, pct_N, 
                          ph, Sand, avg_July_SPEI, count_mod_dry)
 
 env_sub <- column_to_rownames(env_sub, "Tree")
@@ -158,11 +158,11 @@ step_result
 step_result$anova
 
 
-# pct_N + mean_precip_mm + lat + elev + MAT + Sand + ph + count_mod_dry
+# pct_N + mean_precip_mm + elev + MAT + mean_summer_precip_mm + Sand + ph + count_mod_dry
 
 
 # Save model if needed again 
-saveRDS(step_result, "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/EM_func_step_model.csv")
+save(step_result, file = "~/Dropbox/WSU/Mycorrhizae_Project/Community_Analyses/FINAL/EM_func_step_model.Rdata")
 
 
 # take env_scaled and merge host_ID to be able to model both 
@@ -175,8 +175,8 @@ mod_data <- merge(hosts, env_scaled, by = "row.names")
 #performing the dbRDA
 
 #using just the 9 variables selected with forward selection plus host_ID
-EM_RDA <- capscale(formula = aitchison_EM_traits ~ Host_ID + pct_N + mean_precip_mm + lat + elev + MAT +
-                     Sand + ph + count_mod_dry, 
+EM_RDA <- capscale(formula = aitchison_EM_traits ~ Host_ID + pct_N + mean_precip_mm + elev + MAT +
+                     mean_summer_precip_mm + Sand + ph + count_mod_dry, 
                    mod_data, distance = "euclidean", sqrt.dist = FALSE,
                    comm = NULL, add = FALSE, metaMDSdist = FALSE)
 
@@ -195,9 +195,22 @@ adjusted_p <- p.adjust(raw_p, method = "bonferroni")
 anova_results$Adjusted_P <- adjusted_p
 print(anova_results)
 
-# Host_ID (0.009), pct_N (0.009),and count_mod_dry (0.009) still significant after p-value adjustment
+# Host_ID (0.009), pct_N (0.009), and count_mod_dry (0.009) still significant after p-value adjustment
 
 summary(EM_RDA)
+
+# Df Variance      F Pr(>F) Adjusted_P
+# Host_ID                 6    3.925 1.9201  0.001      0.009
+# pct_N                   1    1.642 4.8185  0.001      0.009
+# mean_precip_mm          1    0.226 0.6647  0.735      1.000
+# elev                    1    0.828 2.4294  0.012      0.108
+# MAT                     1    0.635 1.8649  0.050      0.450
+# mean_summer_precip_mm   1    0.640 1.8783  0.047      0.423
+# Sand                    1    0.827 2.4269  0.014      0.126
+# ph                      1    0.897 2.6341  0.011      0.099
+# count_mod_dry           1    1.852 5.4351  0.001      0.009
+# Residual              356  121.285      
+
 
 screeplot(EM_RDA)
 
@@ -205,19 +218,19 @@ EM_RDA
 
 # Inertia Proportion Rank
 # Total         140.5839     1.0000     
-# Constrained    19.4302     0.1382   13
-# Unconstrained 121.1538     0.8618   13
+# Constrained    19.2992     0.1373   13
+# Unconstrained 121.2847     0.8627   13
 
 # 13.8% of the variance is explained by the environmental variables and host 
 # Inertia = total variation in the data 
 
-#                        CAP1   CAP2   
-# Eigenvalue            6.3390 5.2783 
-# Proportion Explained  0.3262 0.2717 
-# Cumulative Proportion 0.3262 0.5979 
 
+#                          CAP1    CAP2
+# Eigenvalue              6.3445   5.292
+# Proportion Explained    0.3287   0.2742
+# Cumulative Proportion   0.3287   0.6030
 
-#First axis explained 32.6% of the variation explained by the overall model (13.8%)
+#First axis explained 32.9% of the variation explained by the overall model (13.8%)
 
 
 plot(EM_RDA)
@@ -262,8 +275,8 @@ sites <- c(15,16,17,18)
 
 
 # Change vector names to something cleaner 
-env_df$Variable <- c("ABGR", "ABPR", "ALRU", "PSME", "TABR", "TSHE", "Pct_N", "MAP", "Lat", "Elev", 
-                     "MAT", "Sand", "pH", "Mod_Dry")
+env_df$Variable <- c("ABGR", "ABPR", "ALRU", "PSME", "TABR", "TSHE", "Pct_N", "MAP", "Elev", 
+                     "MAT", "MSP", "Sand", "pH", "Mod_Dry")
 
 
 # Keep only significant factors, so remove all but pct_N and count_mod_dry
@@ -271,9 +284,9 @@ env_df$Variable <- as.factor(env_df$Variable)
 
 env_df_filt <- env_df %>%
   filter(Variable != "MAP") %>%
-  filter(Variable != "Lat") %>%
   filter(Variable != "Elev") %>%
   filter(Variable != "MAT") %>%
+  filter(Variable != "MSP") %>%
   filter(Variable != "Sand") %>%
   filter(Variable != "pH") %>%
   droplevels()
@@ -299,8 +312,8 @@ p <- ggplot() +
                       breaks=c("ABAM", "ABGR", "ABPR", "ALRU", "PSME", "TABR", "TSHE"),
                       labels=c("ABAM", "ABGR", "ABPR", "ALRU", "PSME", "TABR", "TSHE")) +
   theme_bw() +
-  labs(x = "CAP1 (32.62%)", # Remember to update to new values! 
-       y = "CAP2 (27.17%)", # Remember to update to new values! 
+  labs(x = "CAP1 (32.87%)", # Remember to update to new values! 
+       y = "CAP2 (27.42%)", # Remember to update to new values! 
        color = "Site") +
   coord_cartesian()  +
   theme(legend.title = element_text(colour="black", size=12, face="bold")) +
