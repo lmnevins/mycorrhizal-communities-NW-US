@@ -14,6 +14,7 @@
 #                     dplyr v 1.2.1
 #                     purrr v 1.2.2
 #                     ggforce v 0.6.0
+#                     phyloseq v 1.54.2
 #
 # -----------------------------------------------------------------------------#
 
@@ -23,6 +24,7 @@ library(vegan); packageVersion("vegan")
 library(dplyr); packageVersion("dplyr")
 library(purrr); packageVersion("purrr")
 library(ggforce); packageVersion("ggforce")
+library(phyloseq); packageVersion("phyloseq")
 
 #################################################################################
 #                               Main workflow                                   #
@@ -105,16 +107,17 @@ EMtrees_enviro_PCs <- column_to_rownames(EMtrees_enviro_PCs, "Sample_Code")
 # The ANOVAs of separate models are permutational, so will generate slightly different results everytime 
 # they are run 
 
+
 ###### AM Taxonomic ###
 
 # Run variance partitioning 
-varp.AM_tax <- varpart (aitchison_AM, ~ PC1, ~ PC2, ~ PC3, ~ Host_ID, data = AMtrees_enviro_PCs)
+varp.AM_tax <- varpart (aitchison_AM, ~ PC1 + PC2, ~ Host_ID, ~ Site, data = AMtrees_enviro_PCs)
 varp.AM_tax
 
 
 # Plotting specs for venn diagram of variance explained and residuals 
 
-# Extract all 16 rows (15 fractions + residuals) from Adj.R.square
+# Extract all 8 rows (7 fractions + residuals) from Adj.R.square
 raw_vals.AM_tax <- varp.AM_tax$part$indfract$Adj.R.square
 pct_labels.AM_tax <- paste0(trimws(format(round(raw_vals.AM_tax * 100, 1), nsmall = 1)), "%")
 
@@ -122,89 +125,64 @@ pct_labels.AM_tax <- paste0(trimws(format(round(raw_vals.AM_tax * 100, 1), nsmal
 # pct_labels[raw_vals < 0] <- "" # can do this if desired, but makes it look weirdly incomplete 
 # and it would be misleading to convert these to zeros. 
 
-showvarparts(4, labels = pct_labels.AM_tax[1:16],
-             Xnames = c("PC1", "PC2", "PC3", "Host_ID"),
+showvarparts(3, labels = pct_labels.AM_tax[1:8],
+             Xnames = c("PC1 +PC2", "Host_ID", "Site"),
              bg = c("seagreen3", "mediumpurple", "skyblue", "darkorange"),
              alpha = 125, cex = 1.5, id.size = 1.5)
 
-
-
-
-# Test with just Host_ID and 'Location' to capture site variation 
-
-# Run variance partitioning 
-varp.AM_tax_test <- varpart (aitchison_AM, ~ Host_ID, ~Location, data = AMtrees_enviro_PCs)
-varp.AM_tax_test
-
-
-# Plotting specs for venn diagram of variance explained and residuals 
-
-# Extract all 16 rows (15 fractions + residuals) from Adj.R.square
-raw_vals.AM_tax_test <- varp.AM_tax_test$part$indfract$Adj.R.square
-pct_labels.AM_tax_test <- paste0(trimws(format(round(raw_vals.AM_tax_test * 100, 1), nsmall = 1)), "%")
-
-# Hide negative adjusted R2 values (matching cutoff = 0)
-# pct_labels[raw_vals < 0] <- "" # can do this if desired, but makes it look weirdly incomplete 
-# and it would be misleading to convert these to zeros. 
-
-showvarparts(2, labels = pct_labels.AM_tax_test[1:4],
-             Xnames = c("Host_ID", "Location"),
-             bg = c("darkorange", "darkgreen"),
-             alpha = 125, cex = 1.3, id.size = 1.4)
-
-
-# 'Location' explains more variation than any of the specific PCs do 
 
 
 # Separate out fractions and use dbRDA (because the basis is a dissimilarity matrix) to test 
 # individual models for significance 
 
 # 0. Global (full) model
-AM.tax.rda.all <- dbrda(aitchison_AM ~ PC1 + PC2 + PC3 + Host_ID, data = AMtrees_enviro_PCs)
+AM.tax.rda.all <- dbrda(aitchison_AM ~ PC1 + PC2 + Host_ID + Site, data = AMtrees_enviro_PCs)
 
 anova(AM.tax.rda.all)
 
 # SIGNIFICANT 
 
-# Fraction [a] — unique effect of PC1
-AM.tax.rda.PC1 <- dbrda(aitchison_AM ~ PC1 + Condition(PC2 + PC3 + Host_ID), data = AMtrees_enviro_PCs)
+#             Df Variance      F Pr(>F)    
+# Model      7    873.0 3.6289  0.001 ***
+# Residual 122   4192.7       
 
-anova(AM.tax.rda.PC1)
 
-# SIGNIFICANT 
+# Fraction [a] — unique effect of Environmental Axes
+AM.tax.rda.PC1_PC2 <- dbrda(aitchison_AM ~ PC1 + PC2 + Condition(Host_ID + Site), data = AMtrees_enviro_PCs)
 
-# Fraction [b] — unique effect of PC2
-AM.tax.rda.PC2 <- dbrda(aitchison_AM ~ PC2 + Condition(PC1 + PC3 + Host_ID), data = AMtrees_enviro_PCs)
-
-anova(AM.tax.rda.PC2)
+anova(AM.tax.rda.PC1_PC2)
 
 # SIGNIFICANT 
 
-# Fraction [c] — unique effect of PC3
-AM.tax.rda.PC3 <- dbrda(aitchison_AM ~ PC3 + Condition(PC1 + PC2 + Host_ID), data = AMtrees_enviro_PCs)
+#             Df Variance      F Pr(>F)    
+# Model      2    220.0 3.2011  0.001 ***
+# Residual 122   4192.7   
 
-anova(AM.tax.rda.PC3)
-
-# SIGNIFICANT 
-
-# Fraction [d] — unique effect of Host_ID
-AM.tax.rda.Host <- dbrda(aitchison_AM ~ Host_ID + Condition(PC1 + PC2 + PC3), data = AMtrees_enviro_PCs)
+# Fraction [b] — unique effect of Host_ID
+AM.tax.rda.Host <- dbrda(aitchison_AM ~ Host_ID + Condition(PC1 + PC2 + Site), data = AMtrees_enviro_PCs)
 
 anova(AM.tax.rda.Host)
 
 # SIGNIFICANT 
 
+#            Df Variance      F Pr(>F)    
+# Model      2    185.9 2.7046  0.001 ***
+# Residual 122   4192.7   
+
+
+# Fraction [c] — unique effect of site
+AM.tax.rda.site <- dbrda(aitchison_AM ~ Site + Condition(PC1 + PC2 + Host_ID), data = AMtrees_enviro_PCs)
+
+anova(AM.tax.rda.site)
+
+# SIGNIFICANT 
+
+#            Df Variance      F Pr(>F)    
+# Model      3    315.2 3.0571  0.001 ***
+# Residual 122   4192.7  
+
 
 # All models are significant, extract results for appendix 
-
-
-# Test effects of site that aren't captured otherwise 
-
-AM.tax.rda.Host.Location <- dbrda(aitchison_AM ~ Host_ID + Condition(Location), data = AMtrees_enviro_PCs)
-
-anova(AM.tax.rda.Host.Location)
-
-# Also SIGNIFICANT
 
 
 ###### AM Functional ###
